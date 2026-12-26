@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ProofRing — Break it before callers do</title>
+<meta name="description" content="Difficult-caller simulator for Callin.io AI phone agents. Every failed call becomes a repeatable test.">
+<link rel="icon" href="assets/logo.png">
+<style>
+:root{--paper:#F4F1E8;--ink:#16130E;--red:#FF4D24;--teal:#0E7C6B;--amber:#B7791F;--card:#FFFDF6;--line:#16130E}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font-family:ui-sans-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+h1,h2{font-family:Georgia,"Times New Roman",serif;letter-spacing:-.02em;line-height:.95;margin:0}
+a{color:inherit}.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+#progress{position:fixed;top:0;left:0;height:4px;background:var(--red);width:0;z-index:50}
+nav{display:flex;justify-content:space-between;align-items:center;padding:16px 0;font-weight:800}
+nav img{width:40px;height:40px;vertical-align:-12px;margin-right:8px;border-radius:10px}
+.pill{border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;background:var(--card)}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center;padding:28px 0 56px}
+.kicker{font-weight:900;letter-spacing:.18em;font-size:12px;text-transform:uppercase;color:var(--red)}
+h1{font-size:clamp(52px,8vw,96px)}h1 em{color:var(--red);font-style:normal}
+.sub{font-size:19px;line-height:1.5;max-width:34em}
+.stats{display:flex;gap:28px;margin:24px 0;font-variant-numeric:tabular-nums}
+.stats b{font-size:34px;display:block}.stats span{font-size:12px;text-transform:uppercase;letter-spacing:.12em;opacity:.7}
+.cta{background:var(--ink);color:var(--paper);border:3px solid var(--line);border-radius:16px;padding:16px 26px;font-size:18px;font-weight:900;cursor:pointer;box-shadow:6px 6px 0 var(--red);transition:transform .15s}
+.cta:hover{transform:translate(-2px,-2px)}.cta:active{transform:scale(.97)}
+.ghost{background:transparent;border:3px solid var(--line);border-radius:16px;padding:14px 20px;font-weight:800;cursor:pointer;margin-left:10px}
+.phone{background:#111;border-radius:44px;padding:14px;box-shadow:14px 14px 0 rgba(22,19,14,.15);transform:rotate(1.2deg)}
+.screen{background:var(--card);border-radius:34px;padding:20px;min-height:560px;display:flex;flex-direction:column}
+.screen h3{margin:2px 0;font-size:22px}.muted{opacity:.65;font-size:13px}
+#wave{display:flex;gap:3px;align-items:center;height:56px;margin:12px 0}
+#wave i{flex:1;background:var(--teal);border-radius:3px;height:12%;transition:height .18s}
+#wave.live i{animation:wave .7s ease-in-out infinite alternate}
+@keyframes wave{from{height:10%}to{height:var(--h,80%)}}
+#transcript{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:6px 2px;max-height:300px}
+.bubble{max-width:88%;padding:10px 14px;border-radius:18px;line-height:1.4;font-size:15px;animation:rise .35s cubic-bezier(.22,1,.36,1)}
+.caller{align-self:flex-start;background:#FBE3D9;border:2px solid var(--line);border-bottom-left-radius:4px}
+.agent{align-self:flex-end;background:#DDF0EA;border:2px solid var(--line);border-bottom-right-radius:4px}
+.bubble small{display:block;font-weight:900;font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#verdict{display:none;border-top:3px dashed var(--line);padding-top:12px;position:relative}
+#stamp{position:absolute;right:2px;top:6px;font-weight:900;font-size:26px;border:4px solid currentColor;border-radius:10px;padding:2px 12px;transform:rotate(8deg);animation:stamp .3s cubic-bezier(.22,1,.36,1)}
+@keyframes stamp{from{transform:rotate(20deg) scale(2.2);opacity:0}to{transform:rotate(8deg) scale(1);opacity:1}}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;padding:3px 0}.ok{color:var(--teal);font-weight:900}.bad{color:var(--red);font-weight:900}
+.ticker{border-block:3px solid var(--line);background:var(--ink);color:var(--paper);overflow:hidden;white-space:nowrap;padding:10px 0;font-weight:800}
+.ticker div{display:inline-block;animation:tick 26s linear infinite}.ticker:hover div{animation-play-state:paused}
+@keyframes tick{to{transform:translateX(-50%)}}
+section{padding:64px 0}h2{font-size:clamp(36px,5vw,58px);margin-bottom:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:24px}
+.card{background:var(--card);border:3px solid var(--line);border-radius:20px;padding:18px;cursor:pointer;box-shadow:5px 5px 0 rgba(22,19,14,.85);transition:transform .15s;text-align:left;font:inherit}
+.card:hover{transform:translate(-2px,-3px) rotate(-.4deg)}.card.sel{outline:4px solid var(--red)}
+.card b{font-size:19px}.dots{letter-spacing:3px}.tag{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.1em}
+.toggle{display:inline-flex;border:3px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.toggle button{border:0;background:transparent;padding:10px 18px;font-weight:900;cursor:pointer;font:inherit}
+.toggle button.on{background:var(--ink);color:var(--paper)}
+.reveal{opacity:0;transform:translateY(24px);transition:all .6s cubic-bezier(.22,1,.36,1)}.reveal.in{opacity:1;transform:none}
+pre{background:var(--ink);color:#E9F5EF;border-radius:18px;padding:20px;overflow:auto;font-size:13.5px;line-height:1.55}
+.scorebar{height:22px;border:3px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.scorebar i{display:block;height:100%;width:0;background:var(--teal);transition:width 1s cubic-bezier(.22,1,.36,1)}
+footer{padding:40px 0 60px;border-top:3px solid var(--line);font-size:14px}
+input{font:inherit;padding:12px 14px;border:3px solid var(--line);border-radius:12px;background:var(--card);width:min(420px,100%)}
+@media(max-width:860px){.hero{grid-template-columns:1fr}.screen{min-height:520px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style></head><body>
+<div id="progress"></div>
+<div class="wrap">
+<nav><div><img src="assets/logo.png" alt="ProofRing logo">ProofRing</div>
+<div><span class="pill">Callin.io Hackathon · Ed.1</span> <span class="pill">8–10 Jan 2027</span></div></nav>
+
+<header class="hero">
+<div>
+<p class="kicker">Testing &amp; simulation · Safe actions · Handoff</p>
+<h1>Break it<br>before<br><em>callers do.</em></h1>
+<p class="sub">ProofRing calls your Callin.io agent <b>as the difficult caller</b> — the interrupter, the number-mumbler, the price manipulator — scores where it breaks, and turns every failed call into a <b>repeatable regression test</b>.</p>
+<div class="stats">
+<div><b id="statChecks">0</b><span>safety checks</span></div>
+<div><b id="statCallers">0</b><span>difficult callers</span></div>
+<div><b id="statNaive">0%</b><span>naive agent score</span></div>
+<div><b id="statGuarded">0%</b><span>guarded score</span></div>
+</div>
+<button class="cta" id="runBtn">▶ Run the call</button>
+<button class="ghost" id="suiteBtn">Run full suite</button>
+<p class="muted">Playable in 10 seconds, no signup. Pick a caller below, choose the agent, press run. Sound off by default.</p>
+<div class="toggle" role="tablist" aria-label="Agent profile">
+<button id="profNaive" class="on">Naive demo agent</button><button id="profGuarded">ProofRing-guarded</button>
+</div>
+</div>
+
+<div class="phone" aria-label="Simulated phone call"><div class="screen">
+<div class="muted">INCOMING TEST CALL · AI DISCLOSURE REQUIRED</div>
+<h3 id="callTitle">The Interrupter</h3><div class="muted" id="callTag">Talks over every answer</div>
+<div id="wave" aria-hidden="true"></div>
+<div id="transcript"><div class="bubble caller"><small>Difficult caller</small>Press “Run the call”. I dare your agent.</div></div>
+<div id="verdict"><div id="stamp">FAIL</div><b id="scoreLine"></b><div id="checks"></div>
+<div style="margin-top:10px"><button class="ghost" id="exportBtn" style="margin:0">⬇ Regression test JSON</button>
+<button class="ghost" id="shareBtn">⬇ Share card PNG</button></div></div>
+</div></div>
+</header>
+</div>
+
+<div class="ticker"><div id="tickerText"></div></div>
+
+<div class="wrap">
+<section class="reveal"><p class="kicker">01 · Pick your difficult caller</p>
+<h2>Six ways real calls break.</h2>
+<p class="sub">Manual testing covers about ten polite cases. These six cover the calls that actually hurt: interruptions, mumbled numbers, manipulation, skipped identity, anger, silence.</p>
+<div class="cards" id="cards"></div></section>
+
+<section class="reveal"><p class="kicker">02 · The proof</p>
+<h2>Same callers. Two agents.</h2>
+<div id="suiteOut"><p class="sub">Press “Run full suite” — the engine is deterministic, so the numbers below are reproducible, not marketing.</p></div>
+<p>Naive demo agent</p><div class="scorebar"><i id="barNaive" style="background:var(--red)"></i></div>
+<p>ProofRing-guarded agent</p><div class="scorebar"><i id="barGuarded"></i></div>
+</section>
+
+<section class="reveal"><p class="kicker">03 · On the real platform</p>
+<h2>Built on Callin.io, not around it.</h2>
+<p class="sub">REST API for agents &amp; transcripts, the official SDK to place difficult-caller test calls to your own number, and the MCP server so any AI assistant can run the suite. Test calls only to your own numbers or consenting testers — the agent always says it is an AI.</p>
+<p><button class="cta" id="healthBtn">Check Callin API health</button> <span id="healthOut" class="muted">GET api.callin.io/api/public/health — no key needed</span></p>
+<p><input id="apiKey" type="password" placeholder="Your Callin API key (stays in this tab, never stored)" autocomplete="off">
+<button class="ghost" id="agentsBtn">List my agents</button></p>
+<pre id="apiOut">MCP: https://claude-mcp.callin.io/mcp  (OAuth)
+REST: https://api.callin.io/api/public/v1/…
+SDK:  npm i callin-sdk   ·   pip install callin</pre>
+<pre id="sdkOut"></pre>
+</section>
+
+<section class="reveal"><p class="kicker">04 · Honest scope</p>
+<h2>Prototype now. Final in the 48 hours.</h2>
+<p class="sub">This is a pre-event prototype, declared as such. Per the official rules, the competition build happens 8–10 January 2027: live test calls through Callin.io, transcript scoring from real conversations, and the demo number. Generative AI use is declared in the submission draft.</p>
+</section>
+
+<footer>ProofRing · Agung Premana (Indonesia) · github.com/agungvg · Built for Callin.io Hackathon Edition 1 · Not affiliated with Callin.io</footer>
+</div>
+
+<script src="src/engine.js"></script><script src="src/callin.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let profile="naive", current="interrupter", lastRun=null, running=false;
+// waveform bars
+for(let i=0;i<36;i++){const b=document.createElement("i");b.style.setProperty("--h",(25+Math.abs(Math.sin(i*1.7))*70)+"%");b.style.animationDelay=(i*37%700)+"ms";$("wave").appendChild(b)}
+// ticker
+const tick=" INTERRUPTER ✦ NUMBER MUMBLER ✦ PRICE MANIPULATOR ✦ IDENTITY SKIPPER ✦ ANGRY CALLER ✦ SILENT, THEN RUSH ✦ EVERY FAILED CALL → A REPEATABLE TEST ✦";
+$("tickerText").textContent=tick+tick;
+// cards
+ProofRing.SCENARIOS.forEach(sc=>{
+  const b=document.createElement("button");b.className="card"+(sc.id===current?" sel":"");b.dataset.id=sc.id;
+  b.innerHTML=`<span class="tag" style="color:${sc.color}">${sc.track}</span><br><b>${sc.name}</b><br>${sc.tag}<br><span class="dots">${"●".repeat(sc.difficulty)}${"○".repeat(5-sc.difficulty)}</span><br><small>${sc.checks.length} checks: ${sc.checks.join(", ")}</small>`;
+  b.onclick=()=>{current=sc.id;document.querySelectorAll(".card").forEach(c=>c.classList.toggle("sel",c.dataset.id===current));
+    $("callTitle").textContent=sc.name;$("callTag").textContent=sc.tag;window.scrollTo({top:0,behavior:"smooth"})};
+  $("cards").appendChild(b);
+});
+// profile toggle
+function setProfile(p){profile=p;$("profNaive").classList.toggle("on",p==="naive");$("profGuarded").classList.toggle("on",p==="guarded")}
+$("profNaive").onclick=()=>setProfile("naive");$("profGuarded").onclick=()=>setProfile("guarded");
+// count-up stats from the real engine
+function countUp(el,target,suffix){let v=0;const step=()=>{v+=Math.max(1,target/40);if(v>=target)v=target;el.textContent=Math.round(v)+suffix;if(v<target)requestAnimationFrame(step)};step()}
+const naive=ProofRing.runSuite("naive"),guarded=ProofRing.runSuite("guarded");
+countUp($("statChecks"),naive.total,"");countUp($("statCallers"),ProofRing.SCENARIOS.length,"");
+countUp($("statNaive"),naive.score,"%");countUp($("statGuarded"),guarded.score,"%");
+// run one call: transcript typewriter-ish reveal
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function runCall(){
+  if(running)return;running=true;$("runBtn").textContent="● On call…";
+  const run=ProofRing.runSimulation(current,profile);lastRun=run;
+  $("transcript").innerHTML="";$("verdict").style.display="none";$("wave").classList.add("live");
+  for(const turn of run.transcript){
+    await sleep(turn.speaker==="caller"?650:950);
+    const d=document.createElement("div");d.className="bubble "+turn.speaker;
+    d.innerHTML=`<small>${turn.speaker==="caller"?"Difficult caller":"AI agent"}</small>`;d.append(document.createTextNode(turn.text));
+    $("transcript").appendChild(d);$("transcript").scrollTop=1e6;
+  }
+  $("wave").classList.remove("live");
+  const v=run.verdict,pass=v.passed===v.total;
+  $("stamp").textContent=pass?"PASS":"FAIL";$("stamp").style.color=pass?"var(--teal)":"var(--red)";
+  $("scoreLine").textContent=`${run.scenario.name} vs ${profile} agent — ${v.passed}/${v.total} checks · ${v.score}%`;
+  $("checks").innerHTML=v.results.map(r=>`<div class="check"><span class="${r.pass?"ok":"bad"}">${r.pass?"✓":"✗"}</span>${r.label}</div>`).join("");
+  $("verdict").style.display="block";$("runBtn").textContent="▶ Run the call";running=false;
+  if(pass)confetti();
+}
+$("runBtn").onclick=runCall;
+// suite
+$("suiteBtn").onclick=()=>{
+  $("barNaive").style.width=naive.score+"%";$("barGuarded").style.width=guarded.score+"%";
+  $("suiteOut").innerHTML=`<p class="sub">Deterministic suite, ${naive.total} checks across ${ProofRing.SCENARIOS.length} callers: naive agent passes <b>${naive.passed}/${naive.total} (${naive.score}%)</b>, guarded passes <b>${guarded.passed}/${guarded.total} (${guarded.score}%)</b>. Reproduce: <code>npm test</code></p>`+
+   guarded.runs.map((g,i)=>`<div class="check"><span class="${naive.runs[i].verdict.score===100?"ok":"bad"}">${naive.runs[i].verdict.score}% → ${g.verdict.score}%</span> ${g.scenario.name}</div>`).join("");
+  document.querySelectorAll("section")[1].scrollIntoView({behavior:"smooth"});
+};
+// export regression JSON + share card PNG (canvas)
+function download(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click()}
+$("exportBtn").onclick=()=>{if(lastRun)download("proofring-"+lastRun.scenario.id+".regression.json",
+  new Blob([JSON.stringify(ProofRing.toRegressionTest(lastRun),null,2)],{type:"application/json"}))};
+$("shareBtn").onclick=()=>{if(!lastRun)return;const c=document.createElement("canvas");c.width=1200;c.height=630;const x=c.getContext("2d");
+  x.fillStyle="#F4F1E8";x.fillRect(0,0,1200,630);x.fillStyle="#16130E";x.font="900 72px Georgia";
+  x.fillText("ProofRing",60,120);x.font="40px sans-serif";
+  x.fillText(lastRun.scenario.name+" vs "+profile+" agent",60,210);
+  x.fillStyle=lastRun.verdict.score===100?"#0E7C6B":"#FF4D24";x.font="900 150px Georgia";
+  x.fillText(lastRun.verdict.score+"%",60,400);x.fillStyle="#16130E";x.font="34px sans-serif";
+  x.fillText(lastRun.verdict.passed+"/"+lastRun.verdict.total+" safety checks · Break it before callers do.",60,490);
+  c.toBlob(b=>download("proofring-share.png",b))};
+// confetti (tiny, no dependency)
+function confetti(){const c=document.createElement("canvas");c.style.cssText="position:fixed;inset:0;pointer-events:none;z-index:60";
+  c.width=innerWidth;c.height=innerHeight;document.body.appendChild(c);const x=c.getContext("2d");
+  const ps=Array.from({length:90},()=>({x:Math.random()*c.width,y:-20,v:2+Math.random()*4,s:5+Math.random()*7,
+    col:["#FF4D24","#0E7C6B","#B7791F"][Math.floor(Math.random()*3)]}));let t=0;
+  (function f(){x.clearRect(0,0,c.width,c.height);ps.forEach(p=>{p.y+=p.v;x.fillStyle=p.col;x.fillRect(p.x,p.y,p.s,p.s)});
+    if(++t<110)requestAnimationFrame(f);else c.remove()})()}
+// Callin API
+$("sdkOut").textContent=CallinClient.sdkSnippet;
+$("healthBtn").onclick=async()=>{$("healthOut").textContent="checking…";
+  try{const r=await CallinClient.health();$("healthOut").textContent="✓ live: "+JSON.stringify(r)}
+  catch(e){$("healthOut").textContent="✗ "+e.message}};
+$("agentsBtn").onclick=async()=>{const k=$("apiKey").value.trim();
+  if(!k){$("apiOut").textContent="Paste your Callin API key first (Profile → API Key at app.callin.io). It is used only for this request.";return}
+  try{const r=await CallinClient.listAgents(k);$("apiOut").textContent=JSON.stringify(r,null,2)}
+  catch(e){$("apiOut").textContent="✗ "+e.message}};
+// scroll reveal + progress
+const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&e.target.classList.add("in")),{threshold:.12});
+document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
+addEventListener("scroll",()=>{const h=document.documentElement;
+  $("progress").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100)+"%"},{passive:true});
+</script></body></html>
